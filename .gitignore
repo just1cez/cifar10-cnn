@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.python-version
+
+# 数据集（CIFAR-10 会自动下载，不入库）
+data/
+*.tar.gz
+
+# 模型权重
+*.pth
+*.pt
+*.ckpt
+
+# 训练日志与临时产物
+runs/
+logs/
+*.log
+
+# 系统 / 编辑器
+.DS_Store
+.idea/
+.vscode/
