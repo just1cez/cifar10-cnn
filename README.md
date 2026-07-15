@@ -1,76 +1,74 @@
-# CIFAR-10 CNN:训练与性能观察
+# CIFAR-10 CNN
 
-在 RTX 5080 Laptop 上训练一个小型 CNN 完成 CIFAR-10 图像分类，
-并观察 batch size / DataLoader workers / 混合精度对训练速度的影响。
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
+![Status](https://img.shields.io/badge/status-WIP-orange)
 
-这是 2026 暑假的第一个 ML∩Infra 项目闭环。目标不是刷高准确率，
-而是走通「数据加载 → 模型定义 → 训练 → 验证 → 可复现结果」的完整流程。
+在 CIFAR-10 上从零实现并训练一个小型卷积神经网络，覆盖数据加载、模型定义、训练/验证/测试的完整流程，并在此基础上测量 batch size、DataLoader worker 数、自动混合精度（AMP）等因素对单卡训练吞吐的影响。
 
-## 硬件环境
+## 状态
 
-- GPU：RTX 5080 Laptop (16GB VRAM，Blackwell / sm_120)
-- CPU：AMD 9955HX，32GB RAM
-- 系统：Windows（CUDA 训练在此机器上跑，MacBook 无法用 CUDA）
+开发中。当前已实现 GPU 环境自检脚本，训练流程正在搭建。进度见下方 [Roadmap](#roadmap)。
+
+## 环境要求
+
+- Python 3.10+
+- PyTorch 2.x + torchvision（CUDA 构建）
+- 一块 NVIDIA GPU
+
+参考环境：RTX 5080 Laptop（16GB VRAM）/ Windows / CUDA 12.8。
 
 ## 安装
 
-> ⚠️ **RTX 5080 是 Blackwell 架构（sm_120），必须装较新版本的 PyTorch。**
-> 旧版本（用 CUDA 12.1/12.4 构建的）会报 `no kernel image is available` 或
-> `sm_120 not supported`。到 [pytorch.org/get-started](https://pytorch.org/get-started/locally/)
-> 选 **Windows + CUDA 12.8 或更新**，复制官网给的命令安装。
-
-示例（以官网最新为准，确认 wheel 支持 sm_120）：
-
 ```bash
-# 用 pip
+# 到 https://pytorch.org/get-started/locally/ 选择对应平台与 CUDA 版本
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-
-# 或用 uv（推荐，第 3 周学）
-uv init
-uv add torch torchvision --index-url https://download.pytorch.org/whl/cu128
 ```
 
-## 运行
+> **Blackwell（RTX 50 系）用户注意**：50 系为 `sm_120` 计算架构，需使用基于 **CUDA 12.8 及以上**构建的 PyTorch。较旧的 wheel 会在 GPU 运算时报 `no kernel image is available for execution` 或 `sm_120 not supported`。
+
+安装后运行自检确认环境可用：
 
 ```bash
-# 第 1 周：验证 GPU 环境（当前唯一目标）
 python sanity_check.py
+```
 
-# 第 2 周起：正式训练入口（src/ 建好后可用）
-python src/train.py
+预期输出包含 `CUDA available: True`、显卡名称，以及一段 100 步的训练计时。
+
+## 使用
+
+```bash
+python sanity_check.py       # 验证 GPU 环境
+python src/train.py          # 训练（开发中）
 ```
 
 ## 项目结构
 
 ```
 cifar10-cnn/
-├── README.md          # 本文件，每周往里填结果
-├── .gitignore
-├── sanity_check.py    # 第1周：验证 5080 能训练（一次性诊断脚本）
-│
-├── src/               # 第2周起逐步建
-│   ├── data.py        #   CIFAR-10 下载 + DataLoader
-│   ├── model.py       #   小型 CNN 定义
-│   ├── train.py       #   训练循环（README 里能一行跑起来的入口）
-│   └── config.py      #   第3周：超参、随机种子
-│
-├── experiments/
-│   └── results.md     # 第5周：baseline vs 优化对比表
-└── RETROSPECTIVE.md   # 第6周：项目复盘
+├── sanity_check.py     # GPU 环境自检
+├── src/                # 训练代码（开发中）
+│   ├── data.py         #   CIFAR-10 数据加载与 DataLoader
+│   ├── model.py        #   CNN 模型定义
+│   ├── train.py        #   训练/验证/测试入口
+│   └── config.py       #   超参数与随机种子
+├── experiments/        # 性能对比实验记录
+└── README.md
 ```
 
-> 结构跟着闭环长，别一开始就建空文件。本周只有 README + .gitignore + sanity_check.py。
+## Roadmap
+
+- [x] GPU 环境自检脚本
+- [ ] CIFAR-10 数据加载与 DataLoader
+- [ ] 小型 CNN 与训练循环
+- [ ] 验证/测试流程与可复现 baseline
+- [ ] batch size / workers / AMP 的训练吞吐对比
+- [ ] 结果整理与结论
 
 ## 结果
 
-（第 3 周起填：baseline 准确率、训练时间、GPU 显存占用）
+_（baseline 完成后补充：准确率、单 epoch 训练时间、显存占用。）_
 
-## 已知限制
+## 数据集
 
-（诚实记录：训了几个 epoch、有没有做数据增强、结论的适用范围）
-
-## 关于 CIFAR-10
-
-- 60000 张 32×32 彩色图，10 类（飞机/汽车/鸟/猫/鹿/狗/青蛙/马/船/卡车）
-- 50000 训练 + 10000 测试，`torchvision.datasets.CIFAR10` 自动下载（约 170MB）
-- 喂给模型时一个 batch 形状为 `[batch_size, 3, 32, 32]`（3 = RGB 通道）
+[CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) 是标准图像分类基准，包含 60000 张 32×32 彩色图，分属 10 类（飞机、汽车、鸟、猫、鹿、狗、青蛙、马、船、卡车），其中 50000 张训练、10000 张测试。通过 `torchvision.datasets.CIFAR10` 自动下载（约 170MB）。每个训练 batch 的张量形状为 `[batch_size, 3, 32, 32]`。
