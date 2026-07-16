@@ -24,3 +24,6 @@ logs/
 .DS_Store
 .idea/
 .vscode/
+
+# 本地学习笔记
+LEARNING_PATH.md

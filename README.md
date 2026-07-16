@@ -4,71 +4,156 @@
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 ![Status](https://img.shields.io/badge/status-WIP-orange)
 
-在 CIFAR-10 上从零实现并训练一个小型卷积神经网络，覆盖数据加载、模型定义、训练/验证/测试的完整流程，并在此基础上测量 batch size、DataLoader worker 数、自动混合精度（AMP）等因素对单卡训练吞吐的影响。
+一个基于 PyTorch 的 CIFAR-10 单卡训练项目。
 
-## 状态
+项目从数据加载和小型卷积神经网络开始，逐步建立完整的训练、验证与测试流程，
+并测量 batch size、DataLoader workers 和自动混合精度（AMP）对训练吞吐、
+显存占用及模型效果的影响。
 
-开发中。当前已实现 GPU 环境自检脚本，训练流程正在搭建。进度见下方 [Roadmap](#roadmap)。
+## 项目目标
+
+- 从零实现一个可读、可复现的 CIFAR-10 CNN baseline。
+- 建立数据加载、模型训练、验证、测试和 checkpoint 的完整流程。
+- 记录准确率、epoch 时间、训练吞吐和显存占用。
+- 通过控制变量实验分析单卡训练中的数据与计算瓶颈。
+
+## 当前状态
+
+项目仍在开发中，目前包含：
+
+- GPU / CUDA 环境自检。
+- CIFAR-10 与 FakeData 的 DataLoader smoke test。
+- batch shape、标签 shape 和像素范围检查。
+
+CNN、训练循环、评估流程和性能实验仍在实现中。
 
 ## 环境要求
 
 - Python 3.10+
-- PyTorch 2.x + torchvision（CUDA 构建）
-- 一块 NVIDIA GPU
+- PyTorch 2.x
+- torchvision
+- NVIDIA GPU 与兼容的 CUDA 构建
 
-参考环境：RTX 5080 Laptop（16GB VRAM）/ Windows / CUDA 12.8。
+参考验证环境：
 
-## 安装
+```text
+OS          Windows
+GPU         NVIDIA GeForce RTX 5080 Laptop GPU
+VRAM        16 GB
+PyTorch     2.10.0+cu128
+CUDA build  12.8
+```
+
+RTX 50 系列使用 `sm_120` 计算架构，需要支持该架构的 PyTorch CUDA 构建。
+如果出现 `no kernel image is available for execution` 或
+`sm_120 not supported`，请检查 PyTorch wheel 的 CUDA 版本。
+
+## 快速开始
+
+克隆仓库：
 
 ```bash
-# 到 https://pytorch.org/get-started/locally/ 选择对应平台与 CUDA 版本
+git clone https://github.com/just1cez/cifar10-cnn.git
+cd cifar10-cnn
+```
+
+安装 PyTorch 和 torchvision。下面是参考环境使用的 CUDA 12.8 wheel：
+
+```bash
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 ```
 
-> **Blackwell（RTX 50 系）用户注意**：50 系为 `sm_120` 计算架构，需使用基于 **CUDA 12.8 及以上**构建的 PyTorch。较旧的 wheel 会在 GPU 运算时报 `no kernel image is available for execution` 或 `sm_120 not supported`。
+其他系统或 GPU 请从 PyTorch 官方安装页面选择匹配的构建。
 
-安装后运行自检确认环境可用：
+### 1. 验证 GPU 环境
 
 ```bash
 python sanity_check.py
 ```
 
-预期输出包含 `CUDA available: True`、显卡名称，以及一段 100 步的训练计时。
+正常输出应包含：
 
-## 使用
+```text
+CUDA available  : True
+Device          : NVIDIA ...
+[OK] 100 training steps completed
+```
+
+这个脚本会使用随机数据执行 100 次前向传播、反向传播和参数更新，
+用于确认 PyTorch 能够在当前 GPU 上完成训练计算。
+
+### 2. 检查数据管道
 
 ```bash
-python sanity_check.py       # 验证 GPU 环境
-python src/train.py          # 训练（开发中）
+python src/data.py
 ```
+
+脚本会构造一个 DataLoader 并读取首个 batch。典型输出：
+
+```text
+Dataset size: 50000
+Images shape: torch.Size([64, 3, 32, 32])
+Labels shape: torch.Size([64])
+Pixel range: 0.000 - 1.000
+```
+
+首次使用真实 CIFAR-10 时需要下载并解压数据集。
 
 ## 项目结构
 
-```
+```text
 cifar10-cnn/
-├── sanity_check.py     # GPU 环境自检
-├── src/                # 训练代码（开发中）
-│   ├── data.py         #   CIFAR-10 数据加载与 DataLoader
-│   ├── model.py        #   CNN 模型定义
-│   ├── train.py        #   训练/验证/测试入口
-│   └── config.py       #   超参数与随机种子
-├── experiments/        # 性能对比实验记录
+├── sanity_check.py       # GPU 与 CUDA 自检
+├── src/
+│   ├── data.py           # Dataset、transform 与 DataLoader
+│   ├── model.py          # CNN 模型（planned）
+│   ├── train.py          # 训练、验证与测试入口（planned）
+│   └── config.py         # 超参数与随机种子（planned）
+├── experiments/          # 性能实验记录（planned）
 └── README.md
 ```
 
+## 实验计划
+
+完成 baseline 后，将在保持其他条件不变的情况下比较：
+
+| 变量 | 对比项 | 观察指标 |
+|---|---|---|
+| Batch size | 64 / 128 / 256 / 512 | images/s、显存、准确率 |
+| DataLoader workers | 0 / 2 / 4 / 8 | 数据等待、epoch 时间 |
+| AMP | FP32 / mixed precision | 吞吐、显存、准确率 |
+
+实验结果计划记录：
+
+- 测试准确率
+- 单 epoch 训练时间
+- 训练吞吐（images/s）
+- 峰值显存占用
+- PyTorch、CUDA 和 GPU 信息
+
 ## Roadmap
 
-- [x] GPU 环境自检脚本
-- [ ] CIFAR-10 数据加载与 DataLoader
-- [ ] 小型 CNN 与训练循环
-- [ ] 验证/测试流程与可复现 baseline
-- [ ] batch size / workers / AMP 的训练吞吐对比
-- [ ] 结果整理与结论
-
-## 结果
-
-_（baseline 完成后补充：准确率、单 epoch 训练时间、显存占用。）_
+- [x] GPU 环境自检
+- [x] Dataset 与 DataLoader smoke test
+- [ ] 小型 CNN
+- [ ] 训练循环
+- [ ] 验证与测试流程
+- [ ] checkpoint 与可复现 baseline
+- [ ] batch size / workers / AMP 对比
+- [ ] 实验结果与结论
 
 ## 数据集
 
-[CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) 是标准图像分类基准，包含 60000 张 32×32 彩色图，分属 10 类（飞机、汽车、鸟、猫、鹿、狗、青蛙、马、船、卡车），其中 50000 张训练、10000 张测试。通过 `torchvision.datasets.CIFAR10` 自动下载（约 170MB）。每个训练 batch 的张量形状为 `[batch_size, 3, 32, 32]`。
+[CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) 包含 60,000 张
+32 x 32 RGB 图片，共 10 个类别：
+
+- 50,000 张训练图片
+- 10,000 张测试图片
+
+训练 batch 的 Tensor 形状为：
+
+```text
+[batch_size, 3, 32, 32]
+```
+
+其中 `3` 表示 RGB 通道，两个 `32` 分别表示图片高度和宽度。
